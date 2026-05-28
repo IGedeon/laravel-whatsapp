@@ -23,7 +23,7 @@ class LogWebhookTraffic
         $startedAt = microtime(true);
 
         try {
-            $response = $next($request);	
+            $response = $next($request);
         } catch (Throwable $exception) {
             $this->logWebhook($request, null, $traceId, $startedAt, [
                 'exception' => $exception::class,
