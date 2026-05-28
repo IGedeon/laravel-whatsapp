@@ -41,6 +41,10 @@ return [
 
     'log_driver' => env('WHATSAPP_LOG_DRIVER', 'single'),
 
+    'webhook_log' => [
+        'enabled' => env('WHATSAPP_WEBHOOK_LOG_ENABLED', false),
+    ],
+
     // Allow overriding the Contact, ApiPhoneNumber, Message, and MediaElement model classes
     'contact_model' => Contact::class,
     'apiphone_model' => ApiPhoneNumber::class,

@@ -3,6 +3,7 @@
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Log;
 use LaravelWhatsApp\Enums\MessageDirection;
 use LaravelWhatsApp\Enums\MessageStatus;
 use LaravelWhatsApp\Events\WhatsAppMessageReceived;
@@ -286,6 +287,47 @@ it('rejects request with invalid signature', function () {
     $response = $this->postJson('/whatsapp/webhook', $payloadArray, $headers);
     $response->assertStatus(401);
     $response->assertSee('Invalid signature');
+});
+
+it('logs webhook request and response for unauthorized requests', function () {
+    $payloadArray = getWebhookTextPayloadArray();
+
+    Log::shouldReceive('driver')
+        ->with(config('whatsapp.log_driver', 'single'))
+        ->andReturnSelf()
+        ->atLeast()
+        ->once();
+
+    Log::shouldReceive('info')
+        ->once()
+        ->withArgs(function ($message, $context) {
+            return $message === 'Webhook request handled'
+                && ($context['path'] ?? null) === '/whatsapp/webhook'
+                && ($context['response_status'] ?? null) === 401
+                && isset($context['request_body'])
+                && array_key_exists('response_body', $context);
+        });
+
+    $response = $this->postJson('/whatsapp/webhook', $payloadArray, [
+        'Content-Type' => 'application/json',
+    ]);
+
+    $response->assertStatus(401);
+});
+
+it('does not log webhook traffic when webhook log is disabled', function () {
+    config(['whatsapp.webhook_log.enabled' => false]);
+
+    $payloadArray = getWebhookTextPayloadArray();
+
+    Log::shouldReceive('driver')->never();
+    Log::shouldReceive('info')->never();
+
+    $response = $this->postJson('/whatsapp/webhook', $payloadArray, [
+        'Content-Type' => 'application/json',
+    ]);
+
+    $response->assertStatus(401);
 });
 
 it('sends outgoing message using recipient field when contact has no phone number', function () {
