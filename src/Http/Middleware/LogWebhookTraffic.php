@@ -42,6 +42,9 @@ class LogWebhookTraffic
     {
         $durationMs = (int) round((microtime(true) - $startedAt) * 1000);
 
+        $statusCode = $response?->getStatusCode();
+        $isRedirect = $statusCode !== null && $statusCode >= 300 && $statusCode < 400;
+
         $context = array_merge([
             'trace_id' => $traceId,
             'method' => $request->method(),
@@ -49,7 +52,9 @@ class LogWebhookTraffic
             'query' => $request->query(),
             'request_headers' => $this->extractHeaders($request),
             'request_body' => $this->extractRequestBody($request),
-            'response_status' => $response?->getStatusCode(),
+            'response_status' => $statusCode,
+            'is_redirect' => $isRedirect,
+            'redirect_location' => $isRedirect ? $response?->headers->get('Location') : null,
             'response_body' => $this->extractResponseBody($response),
             'duration_ms' => $durationMs,
         ], $extraContext);

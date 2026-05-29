@@ -21,23 +21,51 @@ class WebhookController extends Controller
     // https://developers.facebook.com/docs/graph-api/webhooks/getting-started#verification-requests
     public function verify(Request $request)
     {
+        $loggingEnabled = config('whatsapp.webhook_log.enabled', false);
+        $logger = $loggingEnabled ? Log::driver(config('whatsapp.log_driver', 'single')) : null;
+
+        $logger?->info('WhatsApp webhook verify reached', [
+            'method' => $request->method(),
+            'full_url' => $request->fullUrl(),
+            'query_all' => $request->query(),
+            'hub_mode_dot' => $request->query('hub.mode'),
+            'hub_mode_underscore' => $request->query('hub_mode'),
+            'hub_verify_token_dot' => $request->query('hub.verify_token'),
+            'hub_verify_token_underscore' => $request->query('hub_verify_token'),
+            'hub_challenge_dot' => $request->query('hub.challenge'),
+            'hub_challenge_underscore' => $request->query('hub_challenge'),
+            'all' => $request->all(),
+        ]);
+
         $mode = $request->query('hub_mode') ?? $request->query('hub.mode');
         $token = $request->query('hub_verify_token') ?? $request->query('hub.verify_token');
         $challenge = $request->query('hub_challenge') ?? $request->query('hub.challenge');
 
         if (empty($mode) || empty($token) || empty($challenge)) {
+            $logger?->warning('WhatsApp webhook verify: missing parameters', [
+                'mode' => $mode,
+                'token_present' => ! empty($token),
+                'challenge_present' => ! empty($challenge),
+            ]);
+
             return response('Missing parameters', 400);
         }
 
         if ($mode !== 'subscribe') {
+            $logger?->warning('WhatsApp webhook verify: invalid hub_mode', ['mode' => $mode]);
+
             return response('Invalid hub_mode', 400);
         }
 
         $metaApp = MetaApp::where('verify_token', $token)->first();
 
         if ($metaApp) {
+            $logger?->info('WhatsApp webhook verify: token validated', ['meta_app_id' => $metaApp->id]);
+
             return response($challenge, 200);
         }
+
+        $logger?->warning('WhatsApp webhook verify: token not found in DB', ['token' => $token]);
 
         return response('Error validating token', 403);
     }
