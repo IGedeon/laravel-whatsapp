@@ -41,6 +41,12 @@ class WebhookController extends Controller
         $token = $request->query('hub_verify_token') ?? $request->query('hub.verify_token');
         $challenge = $request->query('hub_challenge') ?? $request->query('hub.challenge');
 
+        // Meta crawling/health-check sin parámetros — responder OK silenciosamente
+        if (empty($mode) && empty($token) && empty($challenge)) {
+            $logger?->info('WhatsApp webhook verify: health-check request, no params');
+            return response('OK', 200);
+        }
+
         if (empty($mode) || empty($token) || empty($challenge)) {
             $logger?->warning('WhatsApp webhook verify: missing parameters', [
                 'mode' => $mode,
@@ -149,10 +155,10 @@ class WebhookController extends Controller
             $media = $message->media()->create([
                 'wa_media_id' => $message->getContentProperty('id'),
                 'api_phone_number_id' => $phoneNumber->id,
-                'url' => null, // Pendiente de obtener
+                'url' => null,
                 'mime_type' => $message->getContentProperty('mime_type'),
                 'sha256' => $message->getContentProperty('sha256'),
-                'file_size' => null, // Pendiente de obtener
+                'file_size' => null,
                 'filename' => null,
             ]);
 
@@ -225,7 +231,7 @@ class WebhookController extends Controller
 
             foreach ($changes as $change) {
                 if (Arr::get($change, 'field', '') !== 'messages') {
-                    return response('Event not related to messages', 400);
+                    continue;
                 }
 
                 $changeValue = Arr::get($change, 'value', []);
@@ -247,7 +253,8 @@ class WebhookController extends Controller
 
                 $statuses = Arr::get($changeValue, 'statuses', null);
                 if ($statuses !== null) {
-                    return static::receiveStatus($apiPhoneNumber, $statuses);
+                    static::receiveStatus($apiPhoneNumber, $statuses);
+                    continue;
                 }
 
                 $contacts = collect([]);
