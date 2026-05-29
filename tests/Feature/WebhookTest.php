@@ -290,6 +290,8 @@ it('rejects request with invalid signature', function () {
 });
 
 it('logs webhook request and response for unauthorized requests', function () {
+    config(['whatsapp.webhook_log.enabled' => true]);
+
     $payloadArray = getWebhookTextPayloadArray();
 
     Log::shouldReceive('driver')
