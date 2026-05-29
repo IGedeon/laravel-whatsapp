@@ -44,6 +44,7 @@ class WebhookController extends Controller
         // Meta crawling/health-check sin parámetros — responder OK silenciosamente
         if (empty($mode) && empty($token) && empty($challenge)) {
             $logger?->info('WhatsApp webhook verify: health-check request, no params');
+
             return response('OK', 200);
         }
 
@@ -254,6 +255,7 @@ class WebhookController extends Controller
                 $statuses = Arr::get($changeValue, 'statuses', null);
                 if ($statuses !== null) {
                     static::receiveStatus($apiPhoneNumber, $statuses);
+
                     continue;
                 }
 
