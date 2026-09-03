@@ -269,7 +269,7 @@ class WebhookController extends Controller
                     $name = $contactData['profile']['name'] ?? null;
                     $username = $contactData['profile']['username'] ?? null;
 
-                    $contact = $contactModel::where('api_phone_id', $apiPhoneNumber->id)
+                    $findExistingContact = fn () => $contactModel::where('api_phone_id', $apiPhoneNumber->id)
                         ->where(function ($query) use ($userId, $waId) {
                             if ($userId) {
                                 $query->orWhere('user_id', $userId);
@@ -281,25 +281,37 @@ class WebhookController extends Controller
                         })
                         ->first();
 
+                    $contact = $findExistingContact();
+
                     if (! $contact) {
-                        $contact = match ($userId != null) {
-                            true => $contactModel::create([
-                                'api_phone_id' => $apiPhoneNumber->id,
-                                'user_id' => $userId,
-                                'wa_id' => $waId,
-                                'name' => $name,
-                                'username' => $username,
-                            ]),
+                        try {
+                            $contact = match ($userId != null) {
+                                true => $contactModel::create([
+                                    'api_phone_id' => $apiPhoneNumber->id,
+                                    'user_id' => $userId,
+                                    'wa_id' => $waId,
+                                    'name' => $name,
+                                    'username' => $username,
+                                ]),
 
-                            false => $contactModel::create([
-                                'api_phone_id' => $apiPhoneNumber->id,
-                                'wa_id' => $waId,
-                                'name' => $name,
-                                'username' => $username,
-                            ]),
+                                false => $contactModel::create([
+                                    'api_phone_id' => $apiPhoneNumber->id,
+                                    'wa_id' => $waId,
+                                    'name' => $name,
+                                    'username' => $username,
+                                ]),
 
-                            default => null,
-                        };
+                                default => null,
+                            };
+                        } catch (\Illuminate\Database\UniqueConstraintViolationException $e) {
+                            // Another concurrent request (e.g. a lead creation job) already
+                            // inserted the contact for this (api_phone_id, wa_id) pair.
+                            $contact = $findExistingContact();
+
+                            if (! $contact) {
+                                throw $e;
+                            }
+                        }
                     }
 
                     if ($userId) {

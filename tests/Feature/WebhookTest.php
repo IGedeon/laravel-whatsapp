@@ -357,6 +357,55 @@ it('sends outgoing message using recipient field when contact has no phone numbe
     });
 });
 
+class RaceConditionContactForTest extends Contact
+{
+    public static $createAttempts = 0;
+
+    public static function create(array $attributes = [])
+    {
+        static::$createAttempts++;
+
+        if (static::$createAttempts === 1) {
+            // Simulate a concurrent request (e.g. a lead creation job) that
+            // inserts the same (api_phone_id, wa_id) contact between our
+            // SELECT and our INSERT.
+            Contact::create($attributes);
+
+            throw new \Illuminate\Database\UniqueConstraintViolationException(
+                'mysql',
+                'insert into `whatsapp_contacts` ...',
+                [],
+                new \Exception('Duplicate entry for key whatsapp_contacts_api_phone_id_wa_id_unique')
+            );
+        }
+
+        return Contact::create($attributes);
+    }
+}
+
+it('recovers from a unique constraint race when creating a contact via webhook', function () {
+    config(['whatsapp.contact_model' => RaceConditionContactForTest::class]);
+
+    Event::fake();
+    $payload = getWebhookTextPayloadArray();
+    $this->withoutMiddleware(VerifyMetaSignature::class);
+
+    $response = $this->postJson('/whatsapp/webhook', $payload);
+    $response->assertStatus(200);
+
+    // Only one contact should exist for this (api_phone_id, wa_id) pair,
+    // and the message should still be attached to it.
+    $this->assertDatabaseCount('whatsapp_contacts', 1);
+    $this->assertDatabaseHas('whatsapp_contacts', [
+        'wa_id' => '573000000001',
+        'user_id' => 'CO.13491208655302741918',
+    ]);
+
+    $stored = WhatsAppMessage::where('wa_message_id', 'wamid.HBgMNTczMDA3ODIwNzYyFQIAEhgWM0VCMDBCMDUwMEI5M0E1MjE1RDEyOAA=')->first();
+    expect($stored)->not->toBeNull();
+    expect($stored->contact)->not->toBeNull();
+});
+
 it('can recieve errors via webhook', function () {
     $this->withoutMiddleware(VerifyMetaSignature::class);
     $stubPath = realpath(__DIR__.'/../../stubs/webhook_failed_to_be_delivered.json');
