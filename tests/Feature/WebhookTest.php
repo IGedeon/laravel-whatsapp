@@ -367,9 +367,6 @@ class RaceConditionContactForTest extends Contact
         static::$createAttempts++;
 
         if (static::$createAttempts === 1) {
-            // Simulate a concurrent request (e.g. a lead creation job) that
-            // inserts the same (api_phone_id, wa_id) contact between our
-            // SELECT and our INSERT.
             Contact::create($attributes);
 
             throw new UniqueConstraintViolationException(
@@ -394,8 +391,6 @@ it('recovers from a unique constraint race when creating a contact via webhook',
     $response = $this->postJson('/whatsapp/webhook', $payload);
     $response->assertStatus(200);
 
-    // Only one contact should exist for this (api_phone_id, wa_id) pair,
-    // and the message should still be attached to it.
     $this->assertDatabaseCount('whatsapp_contacts', 1);
     $this->assertDatabaseHas('whatsapp_contacts', [
         'wa_id' => '573000000001',

@@ -305,8 +305,6 @@ class WebhookController extends Controller
                                 default => null,
                             };
                         } catch (UniqueConstraintViolationException $e) {
-                            // Another concurrent request (e.g. a lead creation job) already
-                            // inserted the contact for this (api_phone_id, wa_id) pair.
                             $contact = $findExistingContact();
 
                             if (! $contact) {
