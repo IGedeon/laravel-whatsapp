@@ -2,6 +2,7 @@
 
 namespace LaravelWhatsApp\Http\Controllers;
 
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Controller;
 use Illuminate\Support\Arr;
@@ -303,7 +304,7 @@ class WebhookController extends Controller
 
                                 default => null,
                             };
-                        } catch (\Illuminate\Database\UniqueConstraintViolationException $e) {
+                        } catch (UniqueConstraintViolationException $e) {
                             // Another concurrent request (e.g. a lead creation job) already
                             // inserted the contact for this (api_phone_id, wa_id) pair.
                             $contact = $findExistingContact();

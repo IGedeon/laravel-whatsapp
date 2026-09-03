@@ -1,5 +1,6 @@
 <?php
 
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Http;
@@ -371,11 +372,11 @@ class RaceConditionContactForTest extends Contact
             // SELECT and our INSERT.
             Contact::create($attributes);
 
-            throw new \Illuminate\Database\UniqueConstraintViolationException(
+            throw new UniqueConstraintViolationException(
                 'mysql',
                 'insert into `whatsapp_contacts` ...',
                 [],
-                new \Exception('Duplicate entry for key whatsapp_contacts_api_phone_id_wa_id_unique')
+                new Exception('Duplicate entry for key whatsapp_contacts_api_phone_id_wa_id_unique')
             );
         }
 
