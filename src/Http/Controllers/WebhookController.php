@@ -11,6 +11,7 @@ use Illuminate\Support\Facades\Log;
 use LaravelWhatsApp\Enums\MessageDirection;
 use LaravelWhatsApp\Enums\MessageStatus;
 use LaravelWhatsApp\Enums\MessageType;
+use LaravelWhatsApp\Enums\MimeType;
 use LaravelWhatsApp\Events\WhatsAppMessageReceived;
 use LaravelWhatsApp\Jobs\DownloadMedia;
 use LaravelWhatsApp\Jobs\MarkAsRead;
@@ -154,20 +155,29 @@ class WebhookController extends Controller
         }
 
         if ($message->type->isMedia()) {
+            $mimeType = $message->getContentProperty('mime_type');
+            $supported = $mimeType === null || MimeType::tryFrom($mimeType) !== null;
+
             $media = $message->media()->create([
                 'wa_media_id' => $message->getContentProperty('id'),
                 'api_phone_number_id' => $phoneNumber->id,
                 'url' => null,
-                'mime_type' => $message->getContentProperty('mime_type'),
+                'mime_type' => $supported ? $mimeType : null,
                 'sha256' => $message->getContentProperty('sha256'),
                 'file_size' => null,
                 'filename' => null,
             ]);
 
-            DownloadMedia::dispatch($media)
-                ->onConnection(config('whatsapp.queue.connection'))
-                ->onQueue(config('whatsapp.queue.media_download_queue'));
-            // Evento diferido hasta descargar media. No disparamos aquí.
+            if ($supported) {
+                DownloadMedia::dispatch($media)
+                    ->onConnection(config('whatsapp.queue.connection'))
+                    ->onQueue(config('whatsapp.queue.media_download_queue'));
+                // Evento diferido hasta descargar media. No disparamos aquí.
+            } else {
+                // Formato desconocido (HEIC, zip…): no se descarga, pero la
+                // aplicación debe enterarse para poder responder.
+                WhatsAppMessageReceived::dispatch($message, $media, false);
+            }
         } else {
             // Mensaje sin media: disparar evento inmediatamente
             WhatsAppMessageReceived::dispatch($message, null, false);

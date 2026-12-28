@@ -203,6 +203,8 @@ Override default listeners via config:
 
 Incoming media is downloaded asynchronously via the `DownloadMedia` job. The `WhatsAppMessageReceived` event fires after the download completes.
 
+Files whose MIME type is not in the `MimeType` enum (HEIC, zip…) are not downloaded. The event fires right away with `$event->mediaDownloaded === false` and `$event->media->mime_type === null`, so you can ask for another format. The original type stays in `$event->message->getContentProperty('mime_type')`, and `$event->media->download()` still fetches the file (stored as `.bin`) if you need it.
+
 ```php
 use LaravelWhatsApp\Models\MediaElement;
 
