@@ -74,14 +74,14 @@ class MediaElement extends Model
 
         $responseBody = $response->json();
 
-        $mimeType = MimeType::from($responseBody['mime_type'] ?? MimeType::IMAGE_JPEG->value); // fallback to jpeg for tests
+        $mimeType = MimeType::tryFrom($responseBody['mime_type'] ?? MimeType::IMAGE_JPEG->value); // fallback to jpeg for tests
 
         $this->update([
             'url' => $responseBody['url'] ?? null,
             'mime_type' => $mimeType,
             'sha256' => $responseBody['sha256'] ?? null,
             'file_size' => $responseBody['file_size'] ?? null,
-            'filename' => $this->filename ?? (uniqid().'.'.$mimeType->fileExtension()),
+            'filename' => $this->filename ?? (uniqid().'.'.($mimeType?->fileExtension() ?? 'bin')),
         ]);
 
         $this->fresh();
@@ -149,7 +149,7 @@ class MediaElement extends Model
 
         $mimeType = MimeType::tryFrom(Storage::disk($diskName)->mimeType($filePath));
 
-        if (! $mimeType) {
+        if (! $mimeType?->canBeSent()) {
             throw new \InvalidArgumentException("Mime type no soportado: $filePath");
         }
 
@@ -278,6 +278,6 @@ class MediaElement extends Model
             $this->download();
         }
 
-        return 'data:'.$this->mime_type->value.';base64,'.base64_encode($downloadDisk->get($this->filename));
+        return 'data:'.($this->mime_type->value ?? 'application/octet-stream').';base64,'.base64_encode($downloadDisk->get($this->filename));
     }
 }

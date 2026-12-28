@@ -19,9 +19,13 @@ enum MimeType: string
     case DOCUMENT_PPT = 'application/vnd.ms-powerpoint';
     case DOCUMENT_PPTX = 'application/vnd.openxmlformats-officedocument.presentationml.presentation';
     case DOCUMENT_PDF = 'application/pdf';
+    case DOCUMENT_ZIP = 'application/zip';
+    case DOCUMENT_ZIP_COMPRESSED = 'application/x-zip-compressed';
 
     case IMAGE_JPEG = 'image/jpeg';
     case IMAGE_PNG = 'image/png';
+    case IMAGE_HEIC = 'image/heic';
+    case IMAGE_HEIF = 'image/heif';
 
     case STICKER_WEBP = 'image/webp';
 
@@ -36,6 +40,20 @@ enum MimeType: string
     public function isCategory(string $category): bool
     {
         return $this->category() === strtoupper($category);
+    }
+
+    /**
+     * Los contactos pueden enviar estos formatos, pero la Cloud API no los
+     * acepta en mensajes salientes.
+     */
+    public function canBeSent(): bool
+    {
+        return ! in_array($this, [
+            self::DOCUMENT_ZIP,
+            self::DOCUMENT_ZIP_COMPRESSED,
+            self::IMAGE_HEIC,
+            self::IMAGE_HEIF,
+        ], true);
     }
 
     public static function categoryTypes(): array
@@ -58,10 +76,14 @@ enum MimeType: string
                 self::DOCUMENT_PPT,
                 self::DOCUMENT_PPTX,
                 self::DOCUMENT_PDF,
+                self::DOCUMENT_ZIP,
+                self::DOCUMENT_ZIP_COMPRESSED,
             ],
             'IMAGE' => [
                 self::IMAGE_JPEG,
                 self::IMAGE_PNG,
+                self::IMAGE_HEIC,
+                self::IMAGE_HEIF,
             ],
             'STICKER' => [
                 self::STICKER_WEBP,
@@ -90,8 +112,12 @@ enum MimeType: string
             self::DOCUMENT_PPT => 'ppt',
             self::DOCUMENT_PPTX => 'pptx',
             self::DOCUMENT_PDF => 'pdf',
+            self::DOCUMENT_ZIP,
+            self::DOCUMENT_ZIP_COMPRESSED => 'zip',
             self::IMAGE_JPEG => 'jpg',
             self::IMAGE_PNG => 'png',
+            self::IMAGE_HEIC => 'heic',
+            self::IMAGE_HEIF => 'heif',
             self::STICKER_WEBP => 'webp',
             self::VIDEO_3GPP => '3gp',
             self::VIDEO_MP4 => 'mp4',
