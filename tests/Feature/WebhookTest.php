@@ -213,13 +213,54 @@ it('notifies the app about media with an unsupported mime type instead of failin
     Event::assertDispatched(WhatsAppMessageReceived::class, fn ($event) => $event->message->is($stored)
         && $event->media->is($stored->media)
         && $event->mediaDownloaded === false);
-})->with(['image/heic', 'application/zip']);
+})->with(['image/tiff', 'application/x-unknown']);
+
+it('downloads HEIC and zip files sent by a contact', function (string $mimeType, string $extension) {
+    Event::fake();
+    Storage::fake(config('whatsapp.download_disk', 'local'));
+    Http::fake([
+        'graph.facebook.com/*' => Http::response(['url' => 'https://example.com/media/x', 'mime_type' => $mimeType]),
+        'example.com/*' => Http::response('file data'),
+    ]);
+
+    $payload = json_decode(file_get_contents(__DIR__.'/../../stubs/webhook_image_message.json'), true);
+    data_set($payload, 'entry.0.changes.0.value.messages.0.type', 'document');
+    data_set($payload, 'entry.0.changes.0.value.messages.0.document', [
+        'id' => 'MEDIA_ID_EXAMPLE', 'mime_type' => $mimeType, 'sha256' => 'x', 'filename' => 'IMG_0001',
+    ]);
+
+    $this->withoutMiddleware(VerifyMetaSignature::class);
+    $this->postJson('/whatsapp/webhook', $payload)->assertStatus(200);
+
+    $media = WhatsAppMessage::sole()->media;
+    expect($media->mime_type->value)->toBe($mimeType)
+        ->and($media->filename)->toEndWith($extension)
+        ->and($media->downloaded_at)->not->toBeNull();
+    Storage::disk(config('whatsapp.download_disk', 'local'))->assertExists($media->filename);
+    Event::assertDispatched(WhatsAppMessageReceived::class, fn ($event) => $event->mediaDownloaded === true);
+})->with([
+    ['image/heic', '.heic'],
+    ['image/heif', '.heif'],
+    ['application/zip', '.zip'],
+    ['application/x-zip-compressed', '.zip'],
+]);
+
+it('rejects uploading a file the Cloud API does not accept', function () {
+    Http::fake();
+    Storage::fake('local');
+    Storage::disk('local')->put('file.zip', "PK\x05\x06".str_repeat("\0", 18));
+
+    expect(Storage::disk('local')->mimeType('file.zip'))->toBe('application/zip')
+        ->and(fn () => MediaElement::uploadFile('file.zip', 'local', 'token', '1'))
+        ->toThrow(InvalidArgumentException::class, 'Mime type no soportado');
+    Http::assertNothingSent();
+});
 
 it('can still download media with an unsupported mime type on demand', function () {
     Storage::fake(config('whatsapp.download_disk', 'local'));
     Http::fake([
-        'graph.facebook.com/*' => Http::response(['url' => 'https://example.com/media/x', 'mime_type' => 'image/heic']),
-        'example.com/*' => Http::response('heic data'),
+        'graph.facebook.com/*' => Http::response(['url' => 'https://example.com/media/x', 'mime_type' => 'image/tiff']),
+        'example.com/*' => Http::response('tiff data'),
     ]);
 
     $media = MediaElement::create([
@@ -231,7 +272,7 @@ it('can still download media with an unsupported mime type on demand', function 
 
     expect($media->download())->toEndWith('.bin')
         ->and($media->mime_type)->toBeNull()
-        ->and($media->getBase64ContentUrl())->toBe('data:application/octet-stream;base64,'.base64_encode('heic data'));
+        ->and($media->getBase64ContentUrl())->toBe('data:application/octet-stream;base64,'.base64_encode('tiff data'));
 });
 
 it('can mark a message as read', function () {

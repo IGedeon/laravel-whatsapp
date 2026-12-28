@@ -174,7 +174,7 @@ class WebhookController extends Controller
                     ->onQueue(config('whatsapp.queue.media_download_queue'));
                 // Evento diferido hasta descargar media. No disparamos aquí.
             } else {
-                // Formato desconocido (HEIC, zip…): no se descarga, pero la
+                // Formato desconocido: no se descarga, pero la
                 // aplicación debe enterarse para poder responder.
                 WhatsAppMessageReceived::dispatch($message, $media, false);
             }

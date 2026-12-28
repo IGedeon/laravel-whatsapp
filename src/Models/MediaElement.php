@@ -149,7 +149,7 @@ class MediaElement extends Model
 
         $mimeType = MimeType::tryFrom(Storage::disk($diskName)->mimeType($filePath));
 
-        if (! $mimeType) {
+        if (! $mimeType?->canBeSent()) {
             throw new \InvalidArgumentException("Mime type no soportado: $filePath");
         }
 
