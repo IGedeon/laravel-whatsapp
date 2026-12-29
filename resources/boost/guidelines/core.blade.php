@@ -146,13 +146,14 @@ Incoming media is downloaded asynchronously via the `DownloadMedia` job. Configu
 'apiphone_model'                       => \LaravelWhatsApp\Models\ApiPhoneNumber::class,
 'message_model'                        => \LaravelWhatsApp\Models\WhatsAppMessage::class,
 'media_model'                          => \LaravelWhatsApp\Models\MediaElement::class,
+'template_model'                       => \LaravelWhatsApp\Models\Template::class,
 ```
 
 ### Best Practices
 
 - Never store Meta credentials in `.env`; use `whatsapp:configure` to persist them in the database.
 - Use the queue for media-heavy workflows (`WHATSAPP_QUEUE_CONNECTION=redis`).
-- Override `contact_model`, `apiphone_model`, `message_model`, or `media_model` only when you need to extend the base Eloquent models.
+- Override `contact_model`, `apiphone_model`, `message_model`, `media_model`, or `template_model` only when you need to extend the base Eloquent models.
 - Always check `$message->send()` return value (`bool`) to detect API failures; errors are stored in `WhatsAppMessageError`.
 - For multi-WABA setups, scope contacts by `api_phone_id` to avoid cross-account collisions.
 - Use `user_id` (BSUID) as the primary contact identifier to support users who enable the WhatsApp username feature.

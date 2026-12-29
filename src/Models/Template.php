@@ -8,6 +8,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Support\Arr;
 use LaravelWhatsApp\Enums\MessageType;
 use LaravelWhatsApp\Enums\TemplateParameterFormat;
+use LaravelWhatsApp\Services\WhatsAppService;
 
 class Template extends Model
 {
@@ -36,6 +37,48 @@ class Template extends Model
     public function businessAccount(): BelongsTo
     {
         return $this->belongsTo(BusinessAccount::class, 'business_account_id', 'id');
+    }
+
+    public static function attributesFromMeta(array $data): array
+    {
+        return [
+            'name' => Arr::get($data, 'name'),
+            'message_send_ttl_seconds' => Arr::get($data, 'message_send_ttl_seconds'),
+            'parameter_format' => Arr::get($data, 'parameter_format'),
+            'components' => Arr::get($data, 'components'),
+            'language' => Arr::get($data, 'language'),
+            'status' => Arr::get($data, 'status'),
+            'category' => Arr::get($data, 'category'),
+            'sub_category' => Arr::get($data, 'sub_category'),
+        ];
+    }
+
+    /**
+     * Read the current state of this template from Meta and store it.
+     * The local status is otherwise only updated when the business account is synchronized.
+     *
+     * @throws \Exception When Meta cannot be reached or does not return the template. The stored data is left untouched.
+     */
+    public function refreshFromMeta(): static
+    {
+        $token = $this->businessAccount?->latestAccessToken();
+
+        if (empty($token) || empty($this->whatsapp_id)) {
+            throw new \Exception('The template needs a whatsapp_id and an access token to be read from Meta.');
+        }
+
+        $data = WhatsAppService::apiGetRequest(
+            access_token: $token,
+            uri: '/'.$this->whatsapp_id.'?fields=id,name,message_send_ttl_seconds,parameter_format,components,language,status,category,sub_category'
+        );
+
+        if (Arr::get($data, 'error') || Arr::get($data, 'status') === null) {
+            throw new \Exception('Failed to read the template from Meta: '.Arr::get($data, 'error.message', 'unexpected response'));
+        }
+
+        $this->update(self::attributesFromMeta($data));
+
+        return $this;
     }
 
     private function replaceParameters(string $text, array $parameters): string

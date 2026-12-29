@@ -5,6 +5,7 @@ use LaravelWhatsApp\Listeners\HandleWhatsAppMessageStatusChange;
 use LaravelWhatsApp\Models\ApiPhoneNumber;
 use LaravelWhatsApp\Models\Contact;
 use LaravelWhatsApp\Models\MediaElement;
+use LaravelWhatsApp\Models\Template;
 use LaravelWhatsApp\Models\WhatsAppMessage;
 
 return [
@@ -45,9 +46,10 @@ return [
         'enabled' => env('WHATSAPP_WEBHOOK_LOG_ENABLED', false),
     ],
 
-    // Allow overriding the Contact, ApiPhoneNumber, Message, and MediaElement model classes
+    // Allow overriding the Contact, ApiPhoneNumber, Message, MediaElement, and Template model classes
     'contact_model' => Contact::class,
     'apiphone_model' => ApiPhoneNumber::class,
     'message_model' => WhatsAppMessage::class,
     'media_model' => MediaElement::class,
+    'template_model' => Template::class,
 ];

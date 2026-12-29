@@ -39,7 +39,7 @@ class BusinessAccount extends Model
 
     public function templates(): HasMany
     {
-        return $this->hasMany(Template::class, 'business_account_id', 'id');
+        return $this->hasMany(config('whatsapp.template_model'), 'business_account_id', 'id');
     }
 
     public function accessTokens(): BelongsToMany
@@ -91,16 +91,7 @@ class BusinessAccount extends Model
                 [
                     'whatsapp_id' => Arr::get($templateData, 'id'),
                 ],
-                [
-                    'name' => Arr::get($templateData, 'name'),
-                    'message_send_ttl_seconds' => Arr::get($templateData, 'message_send_ttl_seconds'),
-                    'parameter_format' => Arr::get($templateData, 'parameter_format'),
-                    'components' => Arr::get($templateData, 'components'),
-                    'language' => Arr::get($templateData, 'language'),
-                    'status' => Arr::get($templateData, 'status'),
-                    'category' => Arr::get($templateData, 'category'),
-                    'sub_category' => Arr::get($templateData, 'sub_category'),
-                ]
+                Template::attributesFromMeta($templateData)
             );
         }
 

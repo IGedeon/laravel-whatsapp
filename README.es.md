@@ -86,9 +86,9 @@ Si ninguna coincide, se rechaza (401) y se registra en logs.
 
 ---
 
-## Extender modelos Contact, ApiPhoneNumber, WhatsAppMessage y MediaElement
+## Extender modelos Contact, ApiPhoneNumber, WhatsAppMessage, MediaElement y Template
 
-Puedes extender los modelos `Contact`, `ApiPhoneNumber`, `WhatsAppMessage` y `MediaElement` para agregar lógica o atributos personalizados. Define la clase del modelo en el archivo de configuración:
+Puedes extender los modelos `Contact`, `ApiPhoneNumber`, `WhatsAppMessage`, `MediaElement` y `Template` para agregar lógica o atributos personalizados. Define la clase del modelo en el archivo de configuración:
 
 ```php
 // config/whatsapp.php
@@ -96,6 +96,7 @@ Puedes extender los modelos `Contact`, `ApiPhoneNumber`, `WhatsAppMessage` y `Me
 'apiphone_model' => \App\Models\CustomApiPhoneNumber::class,
 'message_model' => \App\Models\CustomWhatsAppMessage::class,
 'media_model' => \App\Models\CustomMediaElement::class,
+'template_model' => \App\Models\CustomTemplate::class,
 ```
 
 Estos modelos pueden ser sobrescritos para personalizar relaciones, validaciones o métodos. El paquete usará la clase configurada en todos los procesos internos.
@@ -103,6 +104,8 @@ Estos modelos pueden ser sobrescritos para personalizar relaciones, validaciones
 `message_model` permite sobrescribir el modelo base `WhatsAppMessage` que se usa en el procesamiento interno de webhooks y en relaciones (por ejemplo, desde `WhatsAppMessageError`).
 
 `media_model` permite sobrescribir el modelo base `MediaElement` que se usa en relaciones polimórficas de mensajes y en procesos internos de descarga/carga de medios.
+
+`template_model` permite sobrescribir el modelo base `Template` (`LaravelWhatsApp\Models\Template`) que se usa en `BusinessAccount::templates()` y en la sincronización de la cuenta. Tu clase debe extenderlo.
 
 Ejemplo de modelo extendido:
 
