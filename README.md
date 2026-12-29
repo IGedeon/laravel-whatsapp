@@ -156,6 +156,17 @@ $service->sendTemplateMessage(
 );
 ```
 
+The stored template status only changes when the account is synchronized. To check the current one in Meta:
+
+```php
+$template->refreshFromMeta(); // throws if Meta cannot be reached or no longer has the template
+$template->status;            // e.g. APPROVED, PAUSED
+```
+
+### Retries
+
+A message is retried only when Meta certainly did not process it: rate limiting (429) or a connection that was never established. Timeouts and 5xx responses are not retried, because the message may already have been accepted. On a timeout `send()` throws and the message stays in `sending`.
+
 ---
 
 ## Receiving Messages (Webhooks)
@@ -186,6 +197,8 @@ Event::listen(WhatsAppMessageStatusChange::class, function ($event) {
     $event->message; // WhatsAppMessage with updated status
 });
 ```
+
+Status webhooks can arrive out of order. A message never goes back to an earlier status (for example, a late `delivered` does not replace `read`), and no event is fired for the ignored one. `WhatsAppMessageStatusChange` is dispatched after the database transaction commits.
 
 Override default listeners via config:
 
@@ -250,11 +263,14 @@ Full options in `config/whatsapp.php`:
 'apiphone_model' => \App\Models\MyApiPhoneNumber::class,
 'message_model'  => \App\Models\MyWhatsAppMessage::class,
 'media_model'    => \App\Models\MyMediaElement::class,
+'template_model' => \App\Models\MyTemplate::class,
 ```
 
 `message_model` lets you override the base `WhatsAppMessage` model used by internal webhook processing and relationships (for example, in `WhatsAppMessageError`).
 
 `media_model` lets you override the base `MediaElement` model used in polymorphic relationships and internal media download/upload processes.
+
+`template_model` lets you override the base `Template` model (`LaravelWhatsApp\Models\Template`) used by `BusinessAccount::templates()` and by the account synchronization. Your class must extend it.
 
 ---
 

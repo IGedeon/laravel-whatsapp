@@ -2,6 +2,8 @@
 
 namespace LaravelWhatsApp\Services;
 
+use GuzzleHttp\Exception\ConnectException;
+use Illuminate\Http\Client\RequestException;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
@@ -48,7 +50,7 @@ class WhatsAppService
 
         $token = $whatsAppMessage->apiPhoneNumber->businessAccount->latestAccessToken();
 
-        $response = self::apiPostRequest(access_token: $token, uri: '/'.$whatsAppMessage->apiPhoneNumber->whatsapp_id.'/messages', payload: $data);
+        $response = self::apiPostRequest(access_token: $token, uri: '/'.$whatsAppMessage->apiPhoneNumber->whatsapp_id.'/messages', payload: $data, idempotent: false);
         if (Arr::get($response, 'error')) {
             $whatsAppMessage = $whatsAppMessage->changeStatus(MessageStatus::FAILED);
 
@@ -130,12 +132,32 @@ class WhatsAppService
         return self::apiRequest(access_token: $access_token, uri: $uri, method: 'GET');
     }
 
-    public static function apiPostRequest(string $access_token, string $uri, array $payload): array
+    /**
+     * @param  bool  $idempotent  Pass false when repeating the request could duplicate its effect (e.g. sending a message).
+     *                            It is then retried only if Meta certainly did not process it.
+     */
+    public static function apiPostRequest(string $access_token, string $uri, array $payload, bool $idempotent = true): array
     {
-        return self::apiRequest(access_token: $access_token, uri: $uri, payload: $payload, method: 'POST');
+        return self::apiRequest(access_token: $access_token, uri: $uri, payload: $payload, method: 'POST', idempotent: $idempotent);
     }
 
-    protected static function apiRequest(string $access_token, string $uri, array $payload = [], string $method = 'POST'): array
+    /**
+     * True only for rate limiting (429) and for connections that were never established.
+     * Timeouts and 5xx responses are ambiguous: Meta may have accepted the request.
+     */
+    protected static function wasNotProcessed(\Throwable $exception): bool
+    {
+        if ($exception instanceof RequestException) {
+            return $exception->response->status() === 429;
+        }
+
+        $previous = $exception->getPrevious();
+
+        return $previous instanceof ConnectException
+            && in_array($previous->getHandlerContext()['errno'] ?? null, [CURLE_COULDNT_RESOLVE_HOST, CURLE_COULDNT_CONNECT], true);
+    }
+
+    protected static function apiRequest(string $access_token, string $uri, array $payload = [], string $method = 'POST', bool $idempotent = true): array
     {
         $url = self::baseUrl().$uri;
 
@@ -143,7 +165,9 @@ class WhatsAppService
             throw new \Exception('WhatsApp access token is not configured.');
         }
 
-        $request = Http::retry(times: 3, sleepMilliseconds: 100, when: null, throw: false)->withHeaders([
+        $retryWhen = $idempotent ? null : fn (\Throwable $exception) => self::wasNotProcessed($exception);
+
+        $request = Http::retry(times: 3, sleepMilliseconds: 100, when: $retryWhen, throw: false)->withHeaders([
             'Authorization' => "Bearer $access_token",
             'Content-Type' => 'application/json',
         ]);

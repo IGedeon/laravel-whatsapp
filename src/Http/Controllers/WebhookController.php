@@ -7,6 +7,7 @@ use Illuminate\Http\Request;
 use Illuminate\Routing\Controller;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use LaravelWhatsApp\Enums\MessageDirection;
 use LaravelWhatsApp\Enums\MessageStatus;
@@ -197,29 +198,34 @@ class WebhookController extends Controller
         $messageModel = config('whatsapp.message_model');
 
         foreach ($statuses as $statusData) {
-            $message = $messageModel::where('wa_message_id', $statusData['id'])->first();
-            if (! $message) {
-                continue;
-            }
+            // Lock the row: Meta may deliver several statuses of the same message at once
+            DB::connection((new $messageModel)->getConnectionName())->transaction(function () use ($messageModel, $statusData) {
+                $message = $messageModel::where('wa_message_id', $statusData['id'])->lockForUpdate()->first();
+                if (! $message) {
+                    return;
+                }
 
-            $newStatus = MessageStatus::from($statusData['status']);
+                $newStatus = MessageStatus::from($statusData['status']);
 
-            // only included with sent status, and one of either delivered or read status
-            if (Arr::get($statusData, 'pricing', null) !== null) {
-                $message->pricing_billable = Arr::get($statusData, 'pricing.billable');
-                $message->pricing_model = Arr::get($statusData, 'pricing.pricing_model');
-                $message->pricing_type = Arr::get($statusData, 'pricing.type');
-                $message->pricing_category = Arr::get($statusData, 'pricing.category');
-            }
+                // only included with sent status, and one of either delivered or read status
+                if (Arr::get($statusData, 'pricing', null) !== null) {
+                    $message->pricing_billable = Arr::get($statusData, 'pricing.billable');
+                    $message->pricing_model = Arr::get($statusData, 'pricing.pricing_model');
+                    $message->pricing_type = Arr::get($statusData, 'pricing.type');
+                    $message->pricing_category = Arr::get($statusData, 'pricing.category');
+                }
 
-            // only included if failure to send or deliver message
-            if (Arr::get($statusData, 'errors', null) !== null) {
-                $message->errors()->createMany(Arr::get($statusData, 'errors'));
-            }
+                // only included if failure to send or deliver message
+                if (Arr::get($statusData, 'errors', null) !== null) {
+                    $message->errors()->createMany(Arr::get($statusData, 'errors'));
+                }
 
-            $message->changeStatus($newStatus);
+                if ($message->status === null || $message->status->canBeReplacedBy($newStatus)) {
+                    $message->changeStatus($newStatus);
+                }
 
-            $message->save(); // Already saved in changeStatus
+                $message->save(); // Already saved in changeStatus unless the status was ignored
+            });
         }
     }
 

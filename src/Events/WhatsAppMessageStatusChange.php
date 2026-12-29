@@ -3,12 +3,13 @@
 namespace LaravelWhatsApp\Events;
 
 use Illuminate\Broadcasting\InteractsWithSockets;
+use Illuminate\Contracts\Events\ShouldDispatchAfterCommit;
 use Illuminate\Foundation\Events\Dispatchable;
 use Illuminate\Queue\SerializesModels;
 use LaravelWhatsApp\Enums\MessageStatus;
 use LaravelWhatsApp\Models\WhatsAppMessage;
 
-class WhatsAppMessageStatusChange
+class WhatsAppMessageStatusChange implements ShouldDispatchAfterCommit
 {
     use Dispatchable, InteractsWithSockets, SerializesModels;
 

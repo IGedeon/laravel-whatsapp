@@ -195,6 +195,9 @@ class WhatsAppConfigureService
             uri: "/{$this->wabaId}?fields=id,name,currency,timezone_id,message_template_namespace,message_templates,phone_numbers,subscribed_apps"
         );
 
+        [$templates, $templatesComplete] = $this->fetchAllTemplates(Arr::get($wabaData, 'message_templates', []));
+        Arr::set($wabaData, 'message_templates.data', $templates);
+
         $fillData = $waba->fillFromMeta($wabaData, returnSelf: false);
 
         $waba->accessTokens()->syncWithoutDetaching([$token->id]);
@@ -238,7 +241,45 @@ class WhatsAppConfigureService
             'message' => $this->successMessage,
             'data' => $fillData,
             'phone_numbers' => $registeredPhones,
+            'templates_complete' => $templatesComplete,
         ];
 
+    }
+
+    /**
+     * Follow the pagination of message templates. Meta only includes the first page in the WABA response.
+     *
+     * @return array{0: array, 1: bool} All templates found, and whether every page could be read
+     */
+    private function fetchAllTemplates(array $page): array
+    {
+        $templates = Arr::get($page, 'data', []);
+        $previousCursor = null;
+
+        while (Arr::get($page, 'paging.next')) {
+            $cursor = Arr::get($page, 'paging.cursors.after');
+
+            if (! $cursor || $cursor === $previousCursor) {
+                return [$templates, false];
+            }
+
+            try {
+                $page = $this->whatsAppService::apiGetRequest(
+                    access_token: $this->accessToken,
+                    uri: "/{$this->wabaId}/message_templates?".http_build_query(['limit' => 100, 'after' => $cursor])
+                );
+            } catch (\Exception $e) {
+                return [$templates, false];
+            }
+
+            if (! is_array(Arr::get($page, 'data'))) {
+                return [$templates, false];
+            }
+
+            array_push($templates, ...$page['data']);
+            $previousCursor = $cursor;
+        }
+
+        return [$templates, true];
     }
 }
